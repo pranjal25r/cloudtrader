@@ -131,7 +131,7 @@ python3 benchmark/benchmark.py "http://localhost:8082/portfolio?method=sql"
 `benchmark.py` makes 20 warm-up calls, then 200 measured calls, and prints the median and p95 in milliseconds.
 For `/portfolio` it also prints the server's own `calculationMs`.
 
-Write your numbers into [benchmark/RESULTS.md](benchmark/RESULTS.md). Only quote numbers that are in that file.
+Write your numbers into [benchmark/RESULTS.md](benchmark/RESULTS.md).N
 
 ## 3. Deploy to Docker Desktop Kubernetes
 
