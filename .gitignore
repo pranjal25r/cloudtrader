@@ -3,6 +3,4 @@ target/
 .DS_Store
 
 # Personal working notes, kept on the laptop only
-HANDOFF_PROMPT.md
-EXPLAIN.md
 RUN_RESULTS.md
