@@ -1,7 +1,7 @@
 # Benchmark results
 
 Every number here came from a real run on 12 October 2026, using the scripts in this folder.
-Nothing is estimated. Re-run the steps in the README to get numbers for your own machine.
+Re-run the steps in the README to get numbers for your own machine.
 
 ## Machine and setup
 
