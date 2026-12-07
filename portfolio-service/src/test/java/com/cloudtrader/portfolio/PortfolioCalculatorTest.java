@@ -2,52 +2,66 @@ package com.cloudtrader.portfolio;
 
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** Checks the money maths without needing a database or a running server. */
+/** Tests monetary aggregation and valuation with exact decimal values. */
 class PortfolioCalculatorTest {
 
-    private static Trade trade(String symbol, String side, int qty, double price) {
-        return new Trade(symbol, side, qty, price, null);
+    private static BigDecimal money(String value) {
+        return new BigDecimal(value);
+    }
+
+    private static Trade trade(String symbol, String side, int quantity, String price) {
+        return new Trade(symbol, side, quantity, money(price), LocalDateTime.parse("2026-01-01T00:00:00"));
     }
 
     @Test
     void buysAndSellsAreAddedUpPerStock() {
         List<Position> positions = PortfolioCalculator.aggregateInJava(List.of(
-                trade("AAPL", "BUY", 10, 100.0),    // spend 1000
-                trade("AAPL", "SELL", 4, 110.0),    // get back 440
-                trade("MSFT", "BUY", 2, 400.0)));   // spend 800
+                trade("AAPL", "BUY", 10, "100.00"),
+                trade("AAPL", "SELL", 4, "110.00"),
+                trade("MSFT", "BUY", 2, "400.00")));
 
         assertEquals(List.of(
-                new Position("AAPL", 6, 560.0),
-                new Position("MSFT", 2, 800.0)), positions);
+                new Position("AAPL", 6, money("560.00")),
+                new Position("MSFT", 2, money("800.00"))), positions);
     }
 
     @Test
-    void profitIncludesSoldAndStillHeldShares() {
-        // Bought 10 @100 (1000), sold 4 @110 (440): net invested 560, still holding 6.
-        // Now the price is 120: holding is worth 720, so P&L = 720 - 560 = +160.
-        // Check: sold 4 shares for +40 profit, 6 held shares are up +120. 40 + 120 = 160.
-        List<Holding> holdings = PortfolioCalculator.withPrices(
-                List.of(new Position("AAPL", 6, 560.0)), Map.of("AAPL", 120.0));
-
-        Holding aapl = holdings.get(0);
-        assertEquals(720.0, aapl.marketValue());
-        assertEquals(160.0, aapl.pnl());
-    }
-
-    @Test
-    void fullySoldStockShowsRealisedProfit() {
-        // Bought 5 @50 (250), sold 5 @60 (300): own 0 shares, net invested -50 -> profit 50
+    void partialSaleUsesExactDecimalArithmetic() {
         List<Position> positions = PortfolioCalculator.aggregateInJava(List.of(
-                trade("TSLA", "BUY", 5, 50.0),
-                trade("TSLA", "SELL", 5, 60.0)));
-        Holding tsla = PortfolioCalculator.withPrices(positions, Map.of("TSLA", 999.0)).get(0);
+                trade("AAPL", "BUY", 3, "10.10"),
+                trade("AAPL", "SELL", 1, "10.35")));
+        Holding holding = PortfolioCalculator.withPrices(positions, Map.of("AAPL", money("10.50"))).get(0);
 
-        assertEquals(0, tsla.quantity());
-        assertEquals(50.0, tsla.pnl());
+        assertEquals(2, holding.quantity());
+        assertEquals(money("19.95"), holding.netInvested());
+        assertEquals(money("21.00"), holding.marketValue());
+        assertEquals(money("1.05"), holding.pnl());
+    }
+
+    @Test
+    void fullySoldStockKeepsItsCumulativeCashFlowPnl() {
+        List<Position> positions = PortfolioCalculator.aggregateInJava(List.of(
+                trade("TSLA", "BUY", 5, "50.00"),
+                trade("TSLA", "SELL", 5, "60.00")));
+        Holding holding = PortfolioCalculator.withPrices(positions, Map.of("TSLA", money("99.99"))).get(0);
+
+        assertEquals(0, holding.quantity());
+        assertEquals(money("-50.00"), holding.netInvested());
+        assertEquals(money("50.00"), holding.pnl());
+    }
+
+    @Test
+    void refusesToValueAHoldingWithoutAMarketPrice() {
+        Position position = new Position("AAPL", 1, money("10.00"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PortfolioCalculator.withPrices(List.of(position), Map.of()));
     }
 }

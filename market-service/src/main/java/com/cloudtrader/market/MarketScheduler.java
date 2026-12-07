@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
+import java.math.BigDecimal;
 
 /**
  * The two background jobs of this service:
@@ -28,7 +29,7 @@ public class MarketScheduler {
     private final long maxRows;
 
     // The current price of each stock, kept in memory so we don't have to re-read it every second
-    private final Map<String, Double> currentPrices = new LinkedHashMap<>();
+    private final Map<String, BigDecimal> currentPrices = new LinkedHashMap<>();
 
     public MarketScheduler(PriceRepository repository,
                            @Value("${market.symbols}") String[] symbols,
@@ -48,7 +49,7 @@ public class MarketScheduler {
             loadStartingPrices();
         }
         for (String symbol : symbols) {
-            double next = generator.next(currentPrices.get(symbol));
+            BigDecimal next = generator.next(currentPrices.get(symbol));
             currentPrices.put(symbol, next);
             repository.save(symbol, next);
         }
@@ -69,8 +70,8 @@ public class MarketScheduler {
     private void loadStartingPrices() {
         for (int i = 0; i < symbols.length; i++) {
             String symbol = symbols[i];
-            double start = Double.parseDouble(startPrices[i]);
-            double price = repository.latest(symbol).map(PricePoint::price).orElse(start);
+            BigDecimal start = new BigDecimal(startPrices[i]);
+            BigDecimal price = repository.latest(symbol).map(PricePoint::price).orElse(start);
             currentPrices.put(symbol, price);
         }
         log.info("Starting prices: {}", currentPrices);

@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The HTTP "front desk" of market-service.
@@ -36,7 +37,7 @@ public class PriceController {
 
     @GetMapping("/prices/{symbol}")
     public ResponseEntity<PricePoint> latest(@PathVariable String symbol) {
-        return repository.latest(symbol.toUpperCase())
+        return repository.latest(symbol.toUpperCase(Locale.ROOT))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -45,6 +46,6 @@ public class PriceController {
     public List<PricePoint> history(@PathVariable String symbol,
                                     @RequestParam(defaultValue = "50") int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 1000));
-        return repository.history(symbol.toUpperCase(), safeLimit);
+        return repository.history(symbol.toUpperCase(Locale.ROOT), safeLimit);
     }
 }

@@ -2,36 +2,38 @@ package com.cloudtrader.market;
 
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Checks the price rule without needing a database or a running server. */
+/** Checks the generated-price rules without a database or running server. */
 class PriceGeneratorTest {
 
-    private final PriceGenerator generator = new PriceGenerator(new Random(42)); // fixed seed = repeatable
+    private final PriceGenerator generator = new PriceGenerator(new Random(42));
 
     @Test
     void nextPriceMovesAtMostOnePercent() {
-        double price = 100.00;
+        BigDecimal price = new BigDecimal("100.00");
         for (int i = 0; i < 10_000; i++) {
-            double next = generator.next(price);
-            assertTrue(Math.abs(next - price) <= price * 0.01 + 0.005,
+            BigDecimal next = generator.next(price);
+            BigDecimal maxRoundedMove = price.multiply(PriceGenerator.MAX_MOVE)
+                    .add(new BigDecimal("0.005"));
+            assertTrue(next.subtract(price).abs().compareTo(maxRoundedMove) <= 0,
                     "moved too far: " + price + " -> " + next);
             price = next;
         }
     }
 
     @Test
-    void priceHasAtMostTwoDecimals() {
-        double next = generator.next(123.45);
-        assertEquals(next, Math.round(next * 100.0) / 100.0, 1e-9);
+    void generatedPriceAlwaysHasTwoDecimalPlaces() {
+        assertEquals(2, generator.next(new BigDecimal("123.45")).scale());
     }
 
     @Test
     void priceNeverDropsBelowOne() {
-        assertTrue(generator.next(1.00) >= 1.00);
-        assertTrue(generator.next(0.50) >= 1.00);
+        assertTrue(generator.next(new BigDecimal("1.00")).compareTo(new BigDecimal("1.00")) >= 0);
+        assertTrue(generator.next(new BigDecimal("0.50")).compareTo(new BigDecimal("1.00")) >= 0);
     }
 }
