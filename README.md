@@ -7,6 +7,10 @@ A deliberately simple stock portfolio simulator made of two Spring Boot services
 - **portfolio-service** (port 8082) places buy and sell trades at the live price (it asks market-service over HTTP)
   and calculates holdings and profit/loss.
 
+This is an educational portfolio simulator, not a brokerage or a source of real market prices. Prices are generated
+locally, trades are paper trades, and the portfolio service serializes trades per symbol so simultaneous sells cannot
+oversell the recorded holdings. It does not model cash balances, fees, taxes, order books, or market execution.
+
 See [benchmark/RESULTS.md](benchmark/RESULTS.md) for measured numbers.
 
 ## What you need

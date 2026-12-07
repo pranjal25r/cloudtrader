@@ -37,6 +37,13 @@ public class TradeRepository {
         return held == null ? 0 : held;
     }
 
+    /** Acquire a transaction-scoped lock used to serialize trades for one symbol. */
+    public void lockSymbol(String symbol) {
+        jdbc.update("INSERT IGNORE INTO trade_symbol_locks (symbol) VALUES (?)", symbol);
+        jdbc.queryForObject("SELECT symbol FROM trade_symbol_locks WHERE symbol = ? FOR UPDATE",
+                String.class, symbol);
+    }
+
     public List<Trade> recent(int limit) {
         return jdbc.query("""
                 SELECT symbol, side, quantity, price, traded_at FROM trades
