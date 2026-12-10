@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: portfolio-service
-          image: portfolio-service:1.0
+          image: portfolio-service:local
           imagePullPolicy: IfNotPresent   # use the image built on this machine, don't pull from the internet
           ports:
             - containerPort: 8082

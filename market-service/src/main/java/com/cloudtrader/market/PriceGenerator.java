@@ -1,6 +1,8 @@
 package com.cloudtrader.market;
 
 import java.util.Random;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * Makes the next fake price from the current one.
@@ -11,8 +13,8 @@ import java.util.Random;
  */
 public class PriceGenerator {
 
-    static final double MAX_MOVE = 0.01; // 1%
-    static final double MIN_PRICE = 1.00;
+    static final BigDecimal MAX_MOVE = new BigDecimal("0.01"); // 1%
+    static final BigDecimal MIN_PRICE = new BigDecimal("1.00");
 
     private final Random random;
 
@@ -20,10 +22,13 @@ public class PriceGenerator {
         this.random = random;
     }
 
-    public double next(double currentPrice) {
-        double change = (random.nextDouble() * 2 - 1) * MAX_MOVE; // between -0.01 and +0.01
-        double next = currentPrice * (1 + change);
-        next = Math.round(next * 100.0) / 100.0;                   // 2 decimal places
-        return Math.max(next, MIN_PRICE);
+    public BigDecimal next(BigDecimal currentPrice) {
+        BigDecimal change = BigDecimal.valueOf(random.nextDouble())
+                .multiply(BigDecimal.valueOf(2))
+                .subtract(BigDecimal.ONE)
+                .multiply(MAX_MOVE);
+        BigDecimal next = currentPrice.multiply(BigDecimal.ONE.add(change))
+                .setScale(2, RoundingMode.HALF_UP);
+        return next.max(MIN_PRICE);
     }
 }

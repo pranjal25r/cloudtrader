@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.math.BigDecimal;
 
 /** Every SQL query for the trades table lives here. */
 @Repository
@@ -16,14 +17,14 @@ public class TradeRepository {
             rs.getString("symbol"),
             rs.getString("side"),
             rs.getInt("quantity"),
-            rs.getDouble("price"),
+            rs.getBigDecimal("price"),
             rs.getTimestamp("traded_at").toLocalDateTime());
 
     public TradeRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    public void save(String symbol, String side, int quantity, double price) {
+    public void save(String symbol, String side, int quantity, BigDecimal price) {
         jdbc.update("INSERT INTO trades (symbol, side, quantity, price) VALUES (?, ?, ?, ?)",
                 symbol, side, quantity, price);
     }
@@ -71,6 +72,6 @@ public class TradeRepository {
                 """, (rs, rowNum) -> new Position(
                 rs.getString("symbol"),
                 rs.getLong("quantity"),
-                rs.getDouble("net_invested")));
+                rs.getBigDecimal("net_invested")));
     }
 }

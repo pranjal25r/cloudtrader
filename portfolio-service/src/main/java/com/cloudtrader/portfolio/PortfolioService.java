@@ -2,28 +2,29 @@ package com.cloudtrader.portfolio;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The business rules: checking and placing trades, and building the portfolio view. */
+/** The business rules: validating trade requests and building the portfolio view. */
 @Service
 public class PortfolioService {
 
     private final TradeRepository trades;
+    private final TradeExecutionService execution;
     private final MarketClient market;
 
-    public PortfolioService(TradeRepository trades, MarketClient market) {
+    public PortfolioService(TradeRepository trades, TradeExecutionService execution, MarketClient market) {
         this.trades = trades;
+        this.execution = execution;
         this.market = market;
     }
 
-    /** "Trade execution": check the request, get the live price, save the trade. */
-    @Transactional
+    /** Fetch price before starting the short, lock-protected database transaction. */
     public Trade placeTrade(TradeRequest request) {
         if (request == null || request.symbol() == null || request.side() == null) {
             throw badRequest("symbol and side are required");
@@ -31,7 +32,7 @@ public class PortfolioService {
         String symbol = request.symbol().trim().toUpperCase(Locale.ROOT);
         String side = request.side().trim().toUpperCase(Locale.ROOT);
         if (symbol.isBlank() || symbol.length() > 10) {
-            throw badRequest("symbol and side are required");
+            throw badRequest("symbol must contain between 1 and 10 characters");
         }
         if (!side.equals("BUY") && !side.equals("SELL")) {
             throw badRequest("side must be BUY or SELL");
@@ -39,16 +40,9 @@ public class PortfolioService {
         if (request.quantity() <= 0) {
             throw badRequest("quantity must be more than 0");
         }
-        // Hold the per-symbol lock through the balance check and insert so concurrent
-        // requests cannot both sell the same shares.
-        trades.lockSymbol(symbol);
-        if (side.equals("SELL") && trades.sharesHeld(symbol) < request.quantity()) {
-            throw badRequest("You can't sell more " + symbol + " shares than you own");
-        }
 
-        double price = market.latestPrice(symbol);   // HTTP call to market-service
-        trades.save(symbol, side, request.quantity(), price);
-        return new Trade(symbol, side, request.quantity(), price, LocalDateTime.now());
+        BigDecimal price = market.latestPrice(symbol);
+        return execution.execute(symbol, side, request.quantity(), price);
     }
 
     public List<Trade> recentTrades(int limit) {
@@ -56,10 +50,8 @@ public class PortfolioService {
     }
 
     /**
-     * "Portfolio valuation and P&L".
-     * method = "sql"  -> MySQL adds up the trades (fast, the default)
-     * method = "java" -> load every trade into Java and add up in a loop (the slower "before" version,
-     *                    kept so the speed difference can be measured)
+     * method = "sql"  -> MySQL aggregates trades
+     * method = "java" -> the benchmark comparison that aggregates in Java
      */
     public PortfolioView portfolio(String method) {
         boolean useJava = "java".equalsIgnoreCase(method);
@@ -70,16 +62,21 @@ public class PortfolioService {
                 : trades.positionsInSql();
         double calculationMs = (System.nanoTime() - start) / 1_000_000.0;
 
-        Map<String, Double> prices = market.latestPrices();
+        Map<String, BigDecimal> prices = market.latestPrices();
+        for (Position position : positions) {
+            if (!prices.containsKey(position.symbol())) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "market-service returned no price for " + position.symbol());
+            }
+        }
         List<Holding> holdings = PortfolioCalculator.withPrices(positions, prices);
 
-        double totalValue = holdings.stream().mapToDouble(Holding::marketValue).sum();
-        double totalPnl = holdings.stream().mapToDouble(Holding::pnl).sum();
-        return new PortfolioView(useJava ? "java" : "sql",
-                PortfolioCalculator.round(calculationMs),
-                holdings,
-                PortfolioCalculator.round(totalValue),
-                PortfolioCalculator.round(totalPnl));
+        BigDecimal totalValue = holdings.stream().map(Holding::marketValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalPnl = holdings.stream().map(Holding::pnl)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new PortfolioView(useJava ? "java" : "sql", Math.round(calculationMs * 100.0) / 100.0,
+                holdings, PortfolioCalculator.round(totalValue), PortfolioCalculator.round(totalPnl));
     }
 
     private ResponseStatusException badRequest(String message) {

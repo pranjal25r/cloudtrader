@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: market-service
-          image: market-service:1.0
+          image: market-service:local
           imagePullPolicy: IfNotPresent   # use the image built on this machine, don't pull from the internet
           ports:
             - containerPort: 8081

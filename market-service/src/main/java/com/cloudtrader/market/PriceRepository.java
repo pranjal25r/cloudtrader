@@ -19,14 +19,14 @@ public class PriceRepository {
     // Turns one database row into one PricePoint object
     private static final RowMapper<PricePoint> PRICE_ROW = (rs, rowNum) -> new PricePoint(
             rs.getString("symbol"),
-            rs.getDouble("price"),
+            rs.getBigDecimal("price"),
             rs.getTimestamp("recorded_at").toLocalDateTime());
 
     public PriceRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    public void save(String symbol, double price) {
+    public void save(String symbol, java.math.BigDecimal price) {
         jdbc.update("INSERT INTO price_history (symbol, price) VALUES (?, ?)", symbol, price);
     }
 
@@ -69,9 +69,9 @@ public class PriceRepository {
                 ORDER BY symbol
                 """, (rs, rowNum) -> new PriceStats(
                 rs.getString("symbol"),
-                rs.getDouble("low"),
-                rs.getDouble("high"),
-                rs.getDouble("average"),
+                rs.getBigDecimal("low"),
+                rs.getBigDecimal("high"),
+                rs.getBigDecimal("average"),
                 rs.getLong("ticks")));
     }
 
